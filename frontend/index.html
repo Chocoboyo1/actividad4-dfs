@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Gestor de Productos</title>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+
+<style>
+body {
+  background: linear-gradient(to right, #e0f2fe, #dbeafe);
+  font-family: 'Segoe UI', sans-serif;
+}
+
+h2 {
+  color: #1e3a8a;
+  font-weight: bold;
+}
+
+.card {
+  border-radius: 18px;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+}
+
+.btn-primary {
+  background-color: #60a5fa;
+  border: none;
+}
+
+.btn-secondary {
+  background-color: #93c5fd;
+  border: none;
+}
+
+.table thead {
+  background-color: #bfdbfe;
+}
+
+.alert-custom {
+  display: none;
+}
+</style>
+
+</head>
+<body>
+
+<div class="container mt-5">
+
+<h2 class="text-center mb-4">Gestor de Productos</h2>
+
+<div id="alerta" class="alert alert-success alert-custom text-center"></div>
+
+<!-- REGISTRO -->
+<div class="card p-4 mb-4">
+  <h4>Registro</h4>
+  <input type="text" id="regNombre" class="form-control mb-2" placeholder="Nombre">
+  <input type="email" id="regEmail" class="form-control mb-2" placeholder="Email">
+  <input type="password" id="regPassword" class="form-control mb-2" placeholder="Password">
+  <button class="btn btn-secondary" onclick="registrar()">Registrarse</button>
+</div>
+
+<!-- LOGIN -->
+<div class="card p-4 mb-4">
+  <h4>Login</h4>
+  <input type="email" id="email" class="form-control mb-2" placeholder="Email">
+  <input type="password" id="password" class="form-control mb-2" placeholder="Password">
+  <button class="btn btn-primary" onclick="login()">Iniciar sesión</button>
+  <button class="btn btn-danger ms-2" onclick="logout()">Cerrar sesión</button>
+</div>
+
+<!-- PRODUCTOS -->
+<div id="productosSection" style="display:none;">
+
+<div class="card p-4 mb-4">
+  <h4 id="formTitle">Agregar Producto</h4>
+  <input type="hidden" id="productoId">
+  <input type="text" id="nombre" class="form-control mb-2" placeholder="Nombre del producto">
+  <input type="number" id="precio" class="form-control mb-2" placeholder="Precio">
+  <button id="btnGuardar" class="btn btn-success" onclick="guardarProducto()">Guardar</button>
+</div>
+
+<div class="card p-4">
+  <h4>Lista de Productos</h4>
+  <table class="table table-bordered table-hover">
+    <thead>
+      <tr>
+        <th>Nombre</th>
+        <th>Precio</th>
+        <th>Creado Por</th>
+        <th>Creado</th>
+        <th>Actualizado</th>
+        <th>Acciones</th>
+      </tr>
+    </thead>
+    <tbody id="tablaProductos"></tbody>
+  </table>
+</div>
+
+</div>
+</div>
+
+<script>
+
+let token = localStorage.getItem("token");
+
+if (token) {
+  document.getElementById("productosSection").style.display = "block";
+  obtenerProductos();
+}
+
+function mostrarAlerta(mensaje, tipo="success") {
+  const alerta = document.getElementById("alerta");
+  alerta.className = "alert alert-" + tipo;
+  alerta.innerText = mensaje;
+  alerta.style.display = "block";
+
+  setTimeout(() => {
+    alerta.style.display = "none";
+  }, 2500);
+}
+
+// REGISTRO
+async function registrar() {
+  const nombre = regNombre.value;
+  const email = regEmail.value;
+  const password = regPassword.value;
+
+  const response = await fetch("http://localhost:3000/api/auth/register", {
+    method: "POST",
+    headers: {"Content-Type":"application/json"},
+    body: JSON.stringify({nombre,email,password})
+  });
+
+  const data = await response.json();
+  if(response.ok){
+    mostrarAlerta("Usuario registrado correctamente");
+  } else {
+    mostrarAlerta(data.message,"danger");
+  }
+}
+
+// LOGIN
+async function login() {
+  const email = document.getElementById("email").value;
+  const password = document.getElementById("password").value;
+
+  const response = await fetch("http://localhost:3000/api/auth/login", {
+    method: "POST",
+    headers: {"Content-Type":"application/json"},
+    body: JSON.stringify({email,password})
+  });
+
+  const data = await response.json();
+
+  if(response.ok){
+    token = data.token;
+    localStorage.setItem("token",token);
+    document.getElementById("productosSection").style.display="block";
+    mostrarAlerta("Login exitoso");
+    obtenerProductos();
+  } else {
+    mostrarAlerta(data.message,"danger");
+  }
+}
+
+// LOGOUT
+function logout(){
+  localStorage.removeItem("token");
+  token=null;
+  document.getElementById("productosSection").style.display="none";
+  mostrarAlerta("Sesión cerrada","warning");
+}
+
+// GUARDAR (crear o actualizar)
+async function guardarProducto(){
+  const id = productoId.value;
+  const nombre = document.getElementById("nombre").value;
+  const precio = document.getElementById("precio").value;
+
+  if(id){
+    await fetch("http://localhost:3000/api/products/"+id,{
+      method:"PUT",
+      headers:{
+        "Content-Type":"application/json",
+        "Authorization":"Bearer "+token
+      },
+      body:JSON.stringify({nombre,precio})
+    });
+    mostrarAlerta("Producto actualizado");
+  }else{
+    await fetch("http://localhost:3000/api/products",{
+      method:"POST",
+      headers:{
+        "Content-Type":"application/json",
+        "Authorization":"Bearer "+token
+      },
+      body:JSON.stringify({nombre,precio})
+    });
+    mostrarAlerta("Producto creado");
+  }
+
+  resetFormulario();
+  obtenerProductos();
+}
+
+function editarProducto(id,nombre,precio){
+  productoId.value=id;
+  document.getElementById("nombre").value=nombre;
+  document.getElementById("precio").value=precio;
+
+  formTitle.innerText="Editar Producto";
+  btnGuardar.innerText="Actualizar";
+}
+
+function resetFormulario(){
+  productoId.value="";
+  nombre.value="";
+  precio.value="";
+  formTitle.innerText="Agregar Producto";
+  btnGuardar.innerText="Guardar";
+}
+
+// OBTENER PRODUCTOS
+async function obtenerProductos(){
+  const response = await fetch("http://localhost:3000/api/products",{
+    headers:{ "Authorization":"Bearer "+token }
+  });
+
+  const productos = await response.json();
+  const tabla = document.getElementById("tablaProductos");
+  tabla.innerHTML="";
+
+  productos.forEach(prod=>{
+    tabla.innerHTML+=`
+    <tr>
+      <td>${prod.nombre}</td>
+      <td>$${prod.precio}</td>
+      <td>${prod.creadoPor.email}</td>
+      <td>${new Date(prod.createdAt).toLocaleString()}</td>
+      <td>${new Date(prod.updatedAt).toLocaleString()}</td>
+      <td>
+        <button class="btn btn-warning btn-sm me-1"
+          onclick="editarProducto('${prod._id}','${prod.nombre}','${prod.precio}')">
+          Editar
+        </button>
+        <button class="btn btn-danger btn-sm"
+          onclick="eliminarProducto('${prod._id}')">
+          Eliminar
+        </button>
+      </td>
+    </tr>
+    `;
+  });
+}
+
+// ELIMINAR
+async function eliminarProducto(id){
+  if(confirm("¿Seguro que deseas eliminar este producto?")){
+    await fetch("http://localhost:3000/api/products/"+id,{
+      method:"DELETE",
+      headers:{ "Authorization":"Bearer "+token }
+    });
+    mostrarAlerta("Producto eliminado","warning");
+    obtenerProductos();
+  }
+}
+
+</script>
+</body>
+</html>
